@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bubble Pop! Legend</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at 50% 10%, #1c2452 0%, #0d1230 50%, #060918 100%);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #f8fafc;
+            touch-action: none;
+        }
+        .font-display {
+            font-family: 'Fredoka', 'Inter', sans-serif;
+        }
+        #appShell {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 490px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            background:
+                radial-gradient(ellipse 80% 45% at 50% 0%, rgba(99, 102, 241, 0.22) 0%, transparent 70%),
+                radial-gradient(ellipse 70% 40% at 50% 100%, rgba(56, 189, 248, 0.14) 0%, transparent 70%),
+                linear-gradient(180deg, #101638 0%, #0b0f28 55%, #070a1d 100%);
+            box-shadow: 0 0 80px rgba(0, 0, 0, 0.9), inset 0 0 1px rgba(255, 255, 255, 0.18);
+            overflow: hidden;
+        }
+        /* Glassmorphic Top HUD */
+        .hud-glass {
+            background: rgba(17, 24, 54, 0.68);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        }
+        .icon-btn {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            transition: transform 0.12s ease, background 0.15s ease;
+        }
+        .icon-btn:hover {
+            background: rgba(255, 255, 255, 0.16);
+        }
+        .icon-btn:active {
+            transform: scale(0.9);
+        }
+        #canvasWrap {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            min-height: 0;
+            overflow: hidden;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        /* Star Progress */
+        .star-slot {
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.3s ease;
+            filter: grayscale(1) opacity(0.35);
+        }
+        .star-slot.earned {
+            filter: drop-shadow(0 0 8px rgba(250, 204, 21, 0.9)) grayscale(0) opacity(1);
+            transform: scale(1.22);
+        }
+        /* Modals */
+        .modal-backdrop {
+            background: rgba(6, 9, 24, 0.72);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .modal-card {
+            background: linear-gradient(180deg, rgba(28, 36, 78, 0.95) 0%, rgba(15, 20, 48, 0.98) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow: 0 30px 70px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
+        .btn-gold {
+            background: linear-gradient(180deg, #fde047 0%, #f59e0b 100%);
+            color: #1e1b4b;
+            box-shadow: 0 8px 24px rgba(245, 158, 11, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.65);
+            transition: transform 0.12s ease, filter 0.15s ease;
+        }
+        .btn-gold:active { transform: scale(0.95); }
+        .btn-cyan {
+            background: linear-gradient(180deg, #38bdf8 0%, #2563eb 100%);
+            color: #ffffff;
+            box-shadow: 0 8px 24px rgba(37, 99, 235, 0.5), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+            transition: transform 0.12s ease, filter 0.15s ease;
+        }
+        .btn-cyan:active { transform: scale(0.95); }
+    </style>
+</head>
+<body>
+
+<div id="appShell">
+    <!-- Top Glassmorphic HUD -->
+    <header class="px-3 pt-2.5 pb-1.5 z-20 shrink-0">
+        <div class="hud-glass rounded-2xl px-3 py-2 flex items-center justify-between gap-2">
+            <!-- Level & Score -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex flex-col items-center justify-center shadow-lg border border-white/20 shrink-0">
+                    <span class="text-[8px] font-bold uppercase tracking-wider text-indigo-100 leading-none">LVL</span>
+                    <span id="hudLevel" class="font-display text-sm font-bold leading-tight text-white">1</span>
+                </div>
+                <div class="min-w-0">
+                    <div class="text-[9px] font-bold uppercase tracking-widest text-sky-300/90 leading-none">Score</div>
+                    <div id="hudScore" class="font-display text-lg font-bold leading-tight text-white truncate">0</div>
+                </div>
+            </div>
+
+            <!-- 3-Star Progress Meter -->
+            <div class="flex-1 max-w-[138px] flex flex-col items-center gap-1">
+                <div class="w-full flex items-center justify-between px-1">
+                    <span id="starIcon1" class="star-slot text-sm leading-none">⭐</span>
+                    <span id="starIcon2" class="star-slot text-base leading-none -mt-0.5">⭐</span>
+                    <span id="starIcon3" class="star-slot text-sm leading-none">⭐</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-950/80 border border-white/10 overflow-hidden relative">
+                    <div id="starProgressFill" class="h-full w-0 rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 transition-all duration-300 ease-out shadow-[0_0_10px_rgba(250,204,21,0.8)]"></div>
+                </div>
+            </div>
+
+            <!-- Controls -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="muteBtn" class="icon-btn w-8 h-8 rounded-xl flex items-center justify-center text-sm" title="Toggle Sound">🔊</button>
+                <button id="restartBtn" class="icon-btn w-8 h-8 rounded-xl flex items-center justify-center text-sm" title="Restart Level">↻</button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Game Canvas -->
+    <div id="canvasWrap">
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Start / Title Screen -->
+        <div id="startModal" class="modal-backdrop absolute inset-0 flex items-center justify-center p-5 z-30">
+            <div class="modal-card rounded-3xl p-6 w-full max-w-[330px] text-center">
+                <div class="flex justify-center gap-2 mb-3">
+                    <span class="w-4 h-4 rounded-full bg-rose-500 shadow-[0_0_14px_#f43f5e]"></span>
+                    <span class="w-4 h-4 rounded-full bg-amber-400 shadow-[0_0_14px_#facc15]"></span>
+                    <span class="w-4 h-4 rounded-full bg-emerald-400 shadow-[0_0_14px_#34d399]"></span>
+                    <span class="w-4 h-4 rounded-full bg-cyan-400 shadow-[0_0_14px_#22d3ee]"></span>
+                    <span class="w-4 h-4 rounded-full bg-violet-500 shadow-[0_0_14px_#8b5cf6]"></span>
+                </div>
+                <h1 class="font-display text-4xl font-bold tracking-tight bg-gradient-to-b from-white via-sky-100 to-sky-300 bg-clip-text text-transparent drop-shadow">
+                    Bubble Pop!
+                </h1>
+                <div class="font-display text-xs uppercase tracking-[0.28em] text-amber-300 font-bold mb-5">
+                    Legend
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 mb-5">
+                    <div class="bg-slate-950/60 border border-white/10 rounded-2xl p-2.5">
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Best Score</div>
+                        <div id="startBestScore" class="font-display text-lg font-bold text-amber-300">0</div>
+                    </div>
+                    <div class="bg-slate-950/60 border border-white/10 rounded-2xl p-2.5">
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Total Stars</div>
+                        <div id="startTotalStars" class="font-display text-lg font-bold text-yellow-200">⭐ 0</div>
+                    </div>
+                </div>
+
+                <button id="playBtn" class="btn-gold w-full py-3.5 rounded-2xl font-display text-xl font-bold tracking-wide mb-3">
+                    PLAY
+                </button>
+                <div class="text-[11px] text-slate-400 font-medium">
+                    Drag to aim • Release to shoot • Tap ring to swap
+                </div>
+            </div>
+        </div>
+
+        <!-- Level Complete Modal -->
+        <div id="winModal" class="hidden modal-backdrop absolute inset-0 flex items-center justify-center p-5 z-30">
+            <div class="modal-card rounded-3xl p-6 w-full max-w-[320px] text-center">
+                <div class="text-[11px] font-bold uppercase tracking-[0.25em] text-emerald-300 mb-1">Stage Cleared</div>
+                <h2 id="winTitle" class="font-display text-3xl font-bold text-white mb-3">Awesome!</h2>
+
+                <div class="flex items-center justify-center gap-2 mb-4">
+                    <span id="winStar1" class="star-slot text-4xl">⭐</span>
+                    <span id="winStar2" class="star-slot text-5xl -mt-3">⭐</span>
+                    <span id="winStar3" class="star-slot text-4xl">⭐</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5 mb-5">
+                    <div class="bg-slate-950/60 border border-white/10 rounded-2xl p-2.5">
+                        <div class="text-[10px] uppercase text-slate-400 font-bold">Score</div>
+                        <div id="winScore" class="font-display text-xl font-bold text-white">0</div>
+                    </div>
+                    <div class="bg-slate-950/60 border border-white/10 rounded-2xl p-2.5">
+                        <div class="text-[10px] uppercase text-slate-400 font-bold">Best</div>
+                        <div id="winBest" class="font-display text-xl font-bold text-amber-300">0</div>
+                    </div>
+                </div>
+
+                <div class="flex gap-2.5">
+                    <button id="winReplayBtn" class="icon-btn w-14 rounded-2xl flex items-center justify-center text-xl" title="Replay">↻</button>
+                    <button id="nextLevelBtn" class="btn-gold flex-1 py-3.5 rounded-2xl font-display text-lg font-bold">
+                        NEXT LEVEL
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Over Modal -->
+        <div id="loseModal" class="hidden modal-backdrop absolute inset-0 flex items-center justify-center p-5 z-30">
+            <div class="modal-card rounded-3xl p-6 w-full max-w-[320px] text-center">
+                <div class="text-5xl mb-2">💫</div>
+                <h2 class="font-display text-3xl font-bold text-rose-400 mb-1">Out of Moves</h2>
+                <p id="loseReason" class="text-xs text-slate-300 mb-4">So close! Give it another shot.</p>
+
+                <div class="grid grid-cols-2 gap-2.5 mb-5">
+                    <div class="bg-slate-950/60 border border-white/10 rounded-2xl p-2.5">
+                        <div class="text-[10px] uppercase text-slate-400 font-bold">Score</div>
+                        <div id="loseScore" class="font-display text-xl font-bold text-white">0</div>
+                    </div>
+                    <div class="bg-slate-950/60 border border-white/10 rounded-2xl p-2.5">
+                        <div class="text-[10px] uppercase text-slate-400 font-bold">Best</div>
+                        <div id="loseBest" class="font-display text-xl font-bold text-amber-300">0</div>
+                    </div>
+                </div>
+
+                <button id="retryBtn" class="btn-cyan w-full py-3.5 rounded-2xl font-display text-lg font-bold">
+                    TRY AGAIN
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+(() => {
+    "use strict";
+
+    // =========================================================================
+    // 1. CONFIGURATION & COLOR PALETTE
+    // =========================================================================
+    const PALETTE = {
+        red:    { core: '#ff3b5c', mid: '#e11d48', deep: '#6b0a22', light: '#ffc2cf', bounce: '#ff8aa0', rim: '#420514' },
+        blue:   { core: '#3b82f6', mid: '#1d4ed8', deep: '#0f2057', light: '#bfdbfe', bounce: '#60a5fa', rim: '#081030' },
+        green:  { core: '#22c55e', mid: '#15803d', deep: '#073619', light: '#bbf7d0', bounce: '#4ade80', rim: '#041f0e' },
+        yellow: { core: '#facc15', mid: '#eab308', deep: '#713f12', light: '#fef9c3', bounce: '#fde047', rim: '#3f2207' },
+        purple: { core: '#a855f7', mid: '#7e22ce', deep: '#2e1065', light: '#f3e8ff', bounce: '#c084fc', rim: '#1a083b' },
+        cyan:   { core: '#06b6d4', mid: '#0284c7', deep: '#082f49', light: '#cffafe', bounce: '#22d3ee', rim: '#041929' }
+    };
+    const COLOR_KEYS = Object.keys(PALETTE);
+    const STORAGE_KEY = 'bubble_pop_legend_save_v1';
+
+    // Handcrafted symmetrical level templates (10 cols wide)
+    // Legend: R=red, B=blue, G=green, Y=yellow, P=purple, C=cyan, .=empty, X=bomb
+    const LEVELS = [
+        {
+            name: 'Diamond',
+            shots: 26,
+            starThresholds: [1200, 2200, 3200],
+            pattern: [
+                '..CCCCCC..',
+                '.CYYYYYYC.',
+                '.CYRRRRYY.',
+                '..YBBBBY..',
+                '..YBGGBY..',
+                '...BGGY...',
+                '....GG....'
+            ]
+        },
+        {
+            name: 'Heart',
+            shots: 28,
+            starThresholds: [1500, 2600, 3800],
+            pattern: [
+                '.RRR..RRR.',
+                'RYYRRRRYYR',
+                'RYYYYYYYYR',
+                '.RYBBBBYR.',
+                '.RBBXXBBR.',
+                '..BCCCCB..',
+                '...CCCC...',
+                '....CC....'
+            ]
+        },
+        {
+            name: 'Crown',
+            shots: 30,
+            starThresholds: [1800, 3100, 4400],
+            pattern: [
+                'Y...YY...Y',
+                'YP.YPPY.PY',
+                'YPPYYYYPPY',
+                '.PPGGGGPP.',
+                '.GRRXXRRG.',
+                '..RBBBBR..',
+                '..BCCCCB..'
+            ]
+        },
+        {
+            name: 'Fortress',
+            shots: 32,
+            starThresholds: [2200, 3600, 5200],
+            pattern: [
+                'PP..PP..PP',
+                'PC.PCCP.CP',
+                'PCCCCCCCCP',
+                '.BBXYYXBB.',
+                '.BGGYYGGB.',
+                '..GRRRRG..',
+                '..RRRRRR..',
+                '...YYYY...'
+            ]
+        },
+        {
+            name: 'Waves',
+            shots: 34,
+            starThresholds: [2500, 4100, 5800],
+            pattern: [
+                'CCCCCCCCCC',
+                'BBBBBBBBB.',
+                '.PPPPPPPP.',
+                '.RRRRRRRR.',
+                '..YXXYXXY.',
+                '..GGGGGG..',
+                '...CCCC...',
+                '...BBBB...'
+            ]
+        }
+    ];
+    const CHAR_MAP = { R: 'red', B: 'blue', G: 'green', Y: 'yellow', P: 'purple', C: 'cyan' };
+
+    // =========================================================================
+    // 2. DOM & AUDIO SYNTHESIS
+    // =========================================================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const canvasWrap = document.getElementById('canvasWrap');
+
+    const hudLevel = document.getElementById('hudLevel');
+    const hudScore = document.getElementById('hudScore');
+    const starProgressFill = document.getElementById('starProgressFill');
+    const starIcons = [
+        document.getElementById('starIcon1'),
+        document.getElementById('starIcon2'),
+        document.getElementById('starIcon3')
+    ];
+    const muteBtn = document.getElementById('muteBtn');
+    const restartBtn = document.getElementById('restartBtn');
+
+    const startModal = document.getElementById('startModal');
+    const winModal = document.getElementById('winModal');
+    const loseModal = document.getElementById('loseModal');
+
+    let audioCtx = null;
+    let muted = false;
+
+    function ensureAudio() {
+        if (!audioCtx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+        }
+    }
+
+    function playTone(f0, f1, dur, type = 'sine', vol = 0.14, delay = 0) {
+        if (muted || !audioCtx) return;
+        const t = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(f0, t);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
+        gain.gain.setValueAtTime(vol, t);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + dur + 0.02);
+    }
+
+    const sfx = {
+        shoot: () => playTone(260, 660, 0.11, 'triangle', 0.12),
+        bounce: () => playTone(720, 420, 0.045, 'sine', 0.06),
+        snap: () => playTone(180, 95, 0.075, 'sine', 0.12),
+        swap: () => {
+            playTone(460, 690, 0.07, 'sine', 0.08);
+            playTone(690, 920, 0.07, 'sine', 0.06, 0.04);
+        },
+        pop: (combo) => {
+            const base = 420 + Math.min(combo, 7) * 85;
+            playTone(base, base * 1.55, 0.13, 'sine', 0.15);
+            playTone(base * 1.5, base * 2.1, 0.09, 'triangle', 0.07, 0.03);
+        },
+        drop: (idx) => playTone(320 + idx * 45, 540 + idx * 55, 0.09, 'sine', 0.06, Math.min(0.25, idx * 0.025)),
+        bomb: () => {
+            playTone(150, 34, 0.36, 'sawtooth', 0.22);
+            playTone(90, 28, 0.42, 'triangle', 0.18);
+        },
+        win: () => {
+            [523.25, 659.25, 783.99, 1046.5].forEach((n, i) => playTone(n, n * 1.02, 0.22, 'triangle', 0.14, i * 0.09));
+        },
+        lose: () => {
+            [392, 349.23, 293.66, 220].forEach((n, i) => playTone(n, n * 0.94, 0.22, 'sine', 0.12, i * 0.11));
+        }
+    };
+
+    // =========================================================================
+    // 3. SAVE DATA (localStorage)
+    // =========================================================================
+    function loadSave() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) return JSON.parse(raw);
+        } catch (e) {}
+        return { highScore: 0, stars: {} };
+    }
+    function writeSave() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+        } catch (e) {}
+    }
+    let saveData = loadSave();
+
+    function getTotalStars() {
+        return Object.values(saveData.stars || {}).reduce((a, b) => a + b, 0);
+    }
+
+    function refreshStartMeta() {
+        document.getElementById('startBestScore').textContent = saveData.highScore.toLocaleString();
+        document.getElementById('startTotalStars').textContent = `⭐ ${getTotalStars()}`;
+    }
+
+    // =========================================================================
+    // 4. PRE-RENDERED HYPER-GLOSSY 3D BUBBLE SPRITES (OFFSCREEN CANVAS)
+    // =========================================================================
+    const spriteCache = {};
+    let spriteRadius = 0;
+
+    function buildBubbleSprites(r) {
+        spriteRadius = r;
+        const size = Math.ceil(r * 2.5);
+        const cx = size / 2;
+        const cy = size / 2;
+
+        for (const key of COLOR_KEYS) {
+            const p = PALETTE[key];
+            const off = document.createElement('canvas');
+            off.width = size;
+            off.height = size;
+            const g = off.getContext('2d');
+
+            // 1. Subtle outer contact glow
+            const glowGrad = g.createRadialGradient(cx, cy, r * 0.72, cx, cy, r * 1.18);
+            glowGrad.addColorStop(0, 'rgba(0,0,0,0.38)');
+            glowGrad.addColorStop(1, 'rgba(0,0,0,0)');
+            g.fillStyle = glowGrad;
+            g.beginPath();
+            g.arc(cx, cy, r * 1.18, 0, Math.PI * 2);
+            g.fill();
+
+            // 2. Main 3D sphere radial gradient
+            const bodyGrad = g.createRadialGradient(cx - r * 0.3, cy - r * 0.34, r * 0.08, cx, cy, r * 0.96);
+            bodyGrad.addColorStop(0, p.light);
+            bodyGrad.addColorStop(0.28, p.core);
+            bodyGrad.addColorStop(0.72, p.mid);
+            bodyGrad.addColorStop(0.95, p.deep);
+            bodyGrad.addColorStop(1, p.rim);
+            g.fillStyle = bodyGrad;
+            g.beginPath();
+            g.arc(cx, cy, r * 0.95, 0, Math.PI * 2);
+            g.fill();
+
+            // 3. Internal subsurface bounce glow (bottom-right)
+            const subGrad = g.createRadialGradient(cx + r * 0.2, cy + r * 0.45, r * 0.05, cx + r * 0.1, cy + r * 0.35, r * 0.65);
+            subGrad.addColorStop(0, p.bounce);
+            subGrad.addColorStop(1, 'rgba(255,255,255,0)');
+            g.globalAlpha = 0.42;
+            g.fillStyle = subGrad;
+            g.beginPath();
+            g.arc(cx, cy, r * 0.92, 0, Math.PI * 2);
+            g.fill();
+            g.globalAlpha = 1;
+
+            // 4. Crisp curved top-left specular highlight arc
+            g.save();
+            g.translate(cx - r * 0.28, cy - r * 0.33);
+            g.rotate(-0.62);
+            const specGrad = g.createRadialGradient(0, 0, 0, 0, 0, r * 0.42);
+            specGrad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+            specGrad.addColorStop(0.55, 'rgba(255, 255, 255, 0.42)');
+            specGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            g.fillStyle = specGrad;
+            g.beginPath();
+            g.ellipse(0, 0, r * 0.38, r * 0.2, 0, 0, Math.PI * 2);
+            g.fill();
+            g.restore();
+
+            // 5. Pinpoint secondary sparkle dot
+            g.fillStyle = 'rgba(255,255,255,0.88)';
+            g.beginPath();
+            g.arc(cx - r * 0.04, cy - r * 0.56, r * 0.085, 0, Math.PI * 2);
+            g.fill();
+
+            // 6. Subtle bottom rim bounce crescent
+            g.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+            g.lineWidth = Math.max(1.2, r * 0.07);
+            g.lineCap = 'round';
+            g.beginPath();
+            g.arc(cx, cy, r * 0.82, Math.PI * 0.2, Math.PI * 0.78);
+            g.stroke();
+
+            spriteCache[key] = off;
+        }
+    }
+
+    // =========================================================================
+    // 5. LAYOUT & STATE VARIABLES
+    // =========================================================================
+    const COLS = 10;
+    const MAX_ROWS = 14;
+
+    let W = 400, H = 640;
+    let radius = 19, rowH = 33;
+    let wallLeft = 10, wallRight = 390, boardOriginX = 29, topMargin = 14;
+    let dangerY = 470;
+    let shooterPos = { x: 200, y: 560 };
+    let nextPos = { x: 300, y: 572 };
+
+    let gameState = 'START'; // START | PLAYING | WIN | LOSE
+    let levelIdx = 0;
+    let score = 0;
+    let shotsLeft = 26;
+    let starThresholds = [1200, 2200, 3200];
+    let combo = 0;
+    let time = 0;
+
+    // Entities
+    let grid = [];
+    let currentBubble = null;
+    let nextBubble = null;
+    let projectile = null;
+    let swapAnim = null; // { t, fromA, fromB, bA, bB }
+    let falling = [];
+    let particles = [];
+    let shockwaves = [];
+    let popups = [];
+    let bokeh = [];
+    let fireworksTimer = 0;
+
+    // Camera Shake
+    let shakePower = 0;
+
+    // Aiming State
+    let aimAngle = -Math.PI / 2;
+    let isAiming = false;
+    let cancelZone = false;
+
+    function initBokeh() {
+        bokeh = Array.from({ length: 18 }, () => ({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            r: 18 + Math.random() * 44,
+            vx: (Math.random() - 0.5) * 0.25,
+            vy: -0.15 - Math.random() * 0.25,
+            alpha: 0.04 + Math.random() * 0.06,
+            hue: [210, 250, 190, 320][Math.floor(Math.random() * 4)]
+        }));
+    }
+
+    function resize() {
+        const rect = canvasWrap.getBoundingClientRect();
+        W = Math.max(300, rect.width);
+        H = Math.max(460, rect.height);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = W * dpr;
+        canvas.height = H * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const framePad = 8;
+        const innerW = W - framePad * 2;
+        radius = innerW / (COLS * 2 + 0.15);
+        rowH = radius * Math.sqrt(3);
+        const boardW = COLS * radius * 2;
+        wallLeft = (W - boardW) / 2;
+        wallRight = wallLeft + boardW;
+        boardOriginX = wallLeft + radius;
+        topMargin = 10;
+
+        shooterPos = { x: W * 0.5, y: H - Math.max(66, radius * 3.1) };
+        nextPos = { x: shooterPos.x + radius * 3.15, y: shooterPos.y + radius * 0.65 };
+        dangerY = shooterPos.y - radius * 2.85;
+
+        buildBubbleSprites(radius);
+        if (bokeh.length === 0) initBokeh();
+    }
+
+    // =========================================================================
+    // 6. GRID MATH & LEVEL LOADING
+    // =========================================================================
+    function cellCenter(r, c) {
+        const offset = (r % 2 === 1) ? radius : 0;
+        const colsInRow = (r % 2 === 1) ? COLS - 1 : COLS;
+        if (c < 0 || c >= colsInRow) return null;
+        return {
+            x: boardOriginX + c * radius * 2 + offset,
+            y: topMargin + radius + r * rowH
+        };
+    }
+
+    function getNeighbors(r, c) {
+        const odd = (r % 2 === 1);
+        const dirs = odd
+            ? [[-1, 0], [-1, 1], [0, -1], [0, 1], [1, 0], [1, 1]]
+            : [[-1, -1], [-1, 0], [0, -1], [0, 1], [1, -1], [1, 0]];
+        const out = [];
+        for (const [dr, dc] of dirs) {
+            const nr = r + dr, nc = c + dc;
+            if (nr >= 0 && nr < MAX_ROWS) {
+                const maxC = (nr % 2 === 1) ? COLS - 1 : COLS;
+                if (nc >= 0 && nc < maxC) out.push([nr, nc]);
+            }
+        }
+        return out;
+    }
+
+    function activeBoardColors() {
+        const set = new Set();
+        for (let r = 0; r < MAX_ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                const cell = grid[r]?.[c];
+                if (cell && cell.color && PALETTE[cell.color]) set.add(cell.color);
+            }
+        }
+        return set.size > 0 ? Array.from(set) : COLOR_KEYS.slice(0, 4);
+    }
+
+    function makeShooterBubble(allowSpecial = true) {
+        const colors = activeBoardColors();
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        let special = null;
+        if (allowSpecial) {
+            const roll = Math.random();
+            if (roll < 0.08) special = 'rainbow';
+            else if (roll < 0.14) special = 'bomb';
+        }
+        return { color, special };
+    }
+
+    function loadLevel(idx) {
+        levelIdx = idx % LEVELS.length;
+        const tpl = LEVELS[levelIdx];
+        grid = Array.from({ length: MAX_ROWS }, () => Array(COLS).fill(null));
+        score = 0;
+        shotsLeft = tpl.shots;
+        starThresholds = [...tpl.starThresholds];
+        combo = 0;
+        projectile = null;
+        swapAnim = null;
+        falling = [];
+        particles = [];
+        shockwaves = [];
+        popups = [];
+        fireworksTimer = 0;
+
+        tpl.pattern.forEach((rowStr, r) => {
+            const maxC = (r % 2 === 1) ? COLS - 1 : COLS;
+            for (let c = 0; c < Math.min(rowStr.length, maxC); c++) {
+                const ch = rowStr[c];
+                if (ch === '.' || !ch) continue;
+                if (ch === 'X') {
+                    grid[r][c] = { color: 'red', special: 'bomb', jx: 0, jy: 0, scale: 1 };
+                } else if (CHAR_MAP[ch]) {
+                    grid[r][c] = { color: CHAR_MAP[ch], special: null, jx: 0, jy: 0, scale: 1 };
+                }
+            }
+        });
+
+        currentBubble = makeShooterBubble(false);
+        nextBubble = makeShooterBubble(true);
+        gameState = 'PLAYING';
+        startModal.classList.add('hidden');
+        winModal.classList.add('hidden');
+        loseModal.classList.add('hidden');
+        updateHUD();
+    }
+
+    function countBubbles() {
+        let n = 0;
+        for (let r = 0; r < MAX_ROWS; r++) {
+            for (let c = 0; c < COLS; c++) if (grid[r][c]) n++;
+        }
+        return n;
+    }
+
+    function earnedStars() {
+        if (score >= starThresholds[2]) return 3;
+        if (score >= starThresholds[1]) return 2;
+        if (score >= starThresholds[0]) return 1;
+        return 0;
+    }
+
+    function updateHUD() {
+        hudLevel.textContent = levelIdx + 1;
+        hudScore.textContent = score.toLocaleString();
+        const pct = Math.min(100, (score / starThresholds[2]) * 100);
+        starProgressFill.style.width = `${pct}%`;
+        const stars = earnedStars();
+        starIcons.forEach((el, i) => el.classList.toggle('earned', i < stars));
+    }
+
+    // =========================================================================
+    // 7. TRAJECTORY & COLLISION
+    // =========================================================================
+    function traceAimRay(angle) {
+        const dots = [];
+        let x = shooterPos.x;
+        let y = shooterPos.y;
+        const step = 7;
+        let vx = Math.cos(angle) * step;
+        let vy = Math.sin(angle) * step;
+        const minX = wallLeft + radius;
+        const maxX = wallRight - radius;
+        let bounces = 0;
+        let hit = null;
+
+        for (let i = 0; i < 190; i++) {
+            x += vx;
+            y += vy;
+
+            if (x < minX) {
+                x = minX + (minX - x);
+                vx = Math.abs(vx);
+                bounces++;
+                if (bounces > 2) break;
+            } else if (x > maxX) {
+                x = maxX - (x - maxX);
+                vx = -Math.abs(vx);
+                bounces++;
+                if (bounces > 2) break;
+            }
+
+            if (i % 3 === 0) dots.push({ x, y });
+
+            if (y - radius <= topMargin) {
+                hit = { x, y: topMargin + radius };
+                break;
+            }
+
+            let touched = false;
+            for (let r = 0; r < MAX_ROWS; r++) {
+                const maxC = (r % 2 === 1) ? COLS - 1 : COLS;
+                for (let c = 0; c < maxC; c++) {
+                    if (!grid[r][c]) continue;
+                    const p = cellCenter(r, c);
+                    if (Math.hypot(x - p.x, y - p.y) <= radius * 1.88) {
+                        hit = { x, y };
+                        touched = true;
+                        break;
+                    }
+                }
+                if (touched) break;
+            }
+            if (touched) break;
+        }
+
+        return { dots, hit };
+    }
+
+    function snapCellFor(x, y) {
+        let best = null;
+        let bestD = Infinity;
+        for (let r = 0; r < MAX_ROWS; r++) {
+            const maxC = (r % 2 === 1) ? COLS - 1 : COLS;
+            for (let c = 0; c < maxC; c++) {
+                if (grid[r][c] !== null) continue;
+                const p = cellCenter(r, c);
+                const d = Math.hypot(x - p.x, y - p.y);
+                if (d < bestD) {
+                    bestD = d;
+                    best = { r, c };
+                }
+            }
+        }
+        return best;
+    }
+
+    function triggerSwap() {
+        if (gameState !== 'PLAYING' || projectile || swapAnim || !currentBubble || !nextBubble) return;
+        sfx.swap();
+        swapAnim = {
+            t: 0,
+            bA: { ...currentBubble },
+            bB: { ...nextBubble }
+        };
+    }
+
+    function fireBubble() {
+        if (gameState !== 'PLAYING' || projectile || swapAnim || !currentBubble || shotsLeft <= 0) return;
+        const speed = Math.max(15, radius * 0.92);
+        projectile = {
+            x: shooterPos.x,
+            y: shooterPos.y,
+            vx: Math.cos(aimAngle) * speed,
+            vy: Math.sin(aimAngle) * speed,
+            color: currentBubble.color,
+            special: currentBubble.special
+        };
+        shotsLeft--;
+        currentBubble = nextBubble;
+        nextBubble = makeShooterBubble(true);
+        sfx.shoot();
+        updateHUD();
+    }
+
+    // =========================================================================
+    // 8. VFX HELPERS
+    // =========================================================================
+    function addBurst(x, y, colorKey, count = 14) {
+        const p = PALETTE[colorKey] || PALETTE.cyan;
+        for (let i = 0; i < count; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const s = 1.8 + Math.random() * 6.5;
+            particles.push({
+                x, y,
+                vx: Math.cos(a) * s,
+                vy: Math.sin(a) * s - 1.2,
+                r: 2.5 + Math.random() * 4.8,
+                color: i % 3 === 0 ? p.light : (i % 2 === 0 ? p.core : p.bounce),
+                life: 1,
+                decay: 0.022 + Math.random() * 0.024,
+                gravity: 0.16
+            });
+        }
+    }
+
+    function addShockwave(x, y, color = '#ffffff', maxR = radius * 3.2) {
+        shockwaves.push({ x, y, r: radius * 0.5, maxR, color, life: 1 });
+    }
+
+    function addPopup(x, y, text, color = '#fde047', size = 18) {
+        popups.push({ x, y, text, color, size, life: 1, vy: -1.45 });
+    }
+
+    function jiggleNeighbors(r, c, strength = 4.5) {
+        const center = cellCenter(r, c);
+        if (!center) return;
+        for (const [nr, nc] of getNeighbors(r, c)) {
+            const cell = grid[nr][nc];
+            if (!cell) continue;
+            const np = cellCenter(nr, nc);
+            const dx = np.x - center.x;
+            const dy = np.y - center.y;
+            const dist = Math.max(1, Math.hypot(dx, dy));
+            cell.jx = (dx / dist) * strength;
+            cell.jy = (dy / dist) * strength;
+            cell.scale = 0.88;
+        }
+    }
+
+    // =========================================================================
+    // 9. MATCH RESOLUTION, FLOAT DROP, WIN/LOSE
+    // =========================================================================
+    function resolveLanding(r, c) {
+        const cell = grid[r][c];
+        const pos = cellCenter(r, c);
+        jiggleNeighbors(r, c, 5);
+
+        let cleared = [];
+
+        if (cell.special === 'bomb') {
+            sfx.bomb();
+            shakePower = 11;
+            addShockwave(pos.x, pos.y, '#fb923c', radius * 4.5);
+            const targets = [[r, c], ...getNeighbors(r, c)];
+            for (const [tr, tc] of targets) {
+                if (grid[tr][tc]) {
+                    const tp = cellCenter(tr, tc);
+                    addBurst(tp.x, tp.y, grid[tr][tc].color, 16);
+                    cleared.push([tr, tc]);
+                    grid[tr][tc] = null;
+                }
+            }
+            combo++;
+        } else {
+            let matchColor = cell.color;
+            if (cell.special === 'rainbow') {
+                const firstNb = getNeighbors(r, c).map(([nr, nc]) => grid[nr][nc]).find(Boolean);
+                if (firstNb) matchColor = firstNb.color;
+            }
+
+            // BFS flood fill
+            const visited = new Set([`${r},${c}`]);
+            const queue = [[r, c]];
+            const group = [];
+
+            while (queue.length > 0) {
+                const [cr, cc] = queue.shift();
+                const cur = grid[cr][cc];
+                if (!cur) continue;
+                group.push([cr, cc]);
+
+                for (const [nr, nc] of getNeighbors(cr, cc)) {
+                    const key = `${nr},${nc}`;
+                    if (visited.has(key) || !grid[nr][nc]) continue;
+                    const nb = grid[nr][nc];
+                    if (nb.color === matchColor || nb.special === 'rainbow') {
+                        visited.add(key);
+                        queue.push([nr, nc]);
+                    }
+                }
+            }
+
+            if (group.length >= 3 || cell.special === 'rainbow') {
+                combo++;
+                sfx.pop(combo);
+                if (group.length >= 5) shakePower = 6;
+                addShockwave(pos.x, pos.y, PALETTE[matchColor]?.light || '#ffffff', radius * 2.8);
+                for (const [gr, gc] of group) {
+                    const gp = cellCenter(gr, gc);
+                    addBurst(gp.x, gp.y, grid[gr][gc].color, 13);
+                    cleared.push([gr, gc]);
+                    grid[gr][gc] = null;
+                }
+            } else {
+                combo = 0;
+                sfx.snap();
+            }
+        }
+
+        // Drop disconnected floating clusters
+        const connected = new Set();
+        const q = [];
+        for (let cc = 0; cc < COLS; cc++) {
+            if (grid[0][cc]) {
+                connected.add(`0,${cc}`);
+                q.push([0, cc]);
+            }
+        }
+        while (q.length > 0) {
+            const [cr, cc] = q.shift();
+            for (const [nr, nc] of getNeighbors(cr, cc)) {
+                const k = `${nr},${nc}`;
+                if (!connected.has(k) && grid[nr][nc]) {
+                    connected.add(k);
+                    q.push([nr, nc]);
+                }
+            }
+        }
+
+        let dropped = 0;
+        for (let rr = 0; rr < MAX_ROWS; rr++) {
+            const maxC = (rr % 2 === 1) ? COLS - 1 : COLS;
+            for (let cc = 0; cc < maxC; cc++) {
+                if (grid[rr][cc] && !connected.has(`${rr},${cc}`)) {
+                    const fp = cellCenter(rr, cc);
+                    falling.push({
+                        x: fp.x, y: fp.y,
+                        vx: (Math.random() - 0.5) * 3.2,
+                        vy: -2.2 - Math.random() * 2,
+                        color: grid[rr][cc].color,
+                        special: grid[rr][cc].special,
+                        bounced: false
+                    });
+                    sfx.drop(dropped);
+                    grid[rr][cc] = null;
+                    dropped++;
+                }
+            }
+        }
+
+        if (cleared.length > 0 || dropped > 0) {
+            const mult = Math.max(1, combo);
+            const pts = (cleared.length * 30 + dropped * 60) * mult;
+            score += pts;
+            if (combo > 1) {
+                addPopup(pos.x, pos.y - radius * 1.4, `COMBO x${combo}!`, '#38bdf8', 19);
+            }
+            addPopup(pos.x, pos.y, `+${pts}`, '#fde047', 17);
+        }
+
+        // Check Win / Lose
+        const left = countBubbles();
+        if (left === 0) {
+            // Remaining shots bonus!
+            const bonus = shotsLeft * 120;
+            score += bonus;
+            if (bonus > 0) addPopup(W / 2, H * 0.42, `BONUS +${bonus}`, '#34d399', 24);
+            finishWin();
+        } else if (isDangerBreached()) {
+            finishLose('Bubbles crossed the danger line.');
+        } else if (shotsLeft <= 0) {
+            finishLose('You ran out of bubbles!');
+        }
+
+        updateHUD();
+    }
+
+    function isDangerBreached() {
+        for (let r = 0; r < MAX_ROWS; r++) {
+            const maxC = (r % 2 === 1) ? COLS - 1 : COLS;
+            for (let c = 0; c < maxC; c++) {
+                if (grid[r][c]) {
+                    const p = cellCenter(r, c);
+                    if (p.y + radius >= dangerY) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    function finishWin() {
+        gameState = 'WIN';
+        sfx.win();
+        const stars = Math.max(1, earnedStars());
+        if (score > saveData.highScore) saveData.highScore = score;
+        if (!saveData.stars[levelIdx] || stars > saveData.stars[levelIdx]) {
+            saveData.stars[levelIdx] = stars;
+        }
+        writeSave();
+
+        document.getElementById('winScore').textContent = score.toLocaleString();
+        document.getElementById('winBest').textContent = saveData.highScore.toLocaleString();
+        document.getElementById('winTitle').textContent = stars === 3 ? 'Legendary!' : stars === 2 ? 'Awesome!' : 'Stage Clear!';
+
+        [1, 2, 3].forEach(i => {
+            const el = document.getElementById(`winStar${i}`);
+            el.classList.remove('earned');
+            if (i <= stars) setTimeout(() => el.classList.add('earned'), i * 180);
+        });
+
+        setTimeout(() => winModal.classList.remove('hidden'), 520);
+    }
+
+    function finishLose(reason) {
+        gameState = 'LOSE';
+        sfx.lose();
+        if (score > saveData.highScore) {
+            saveData.highScore = score;
+            writeSave();
+        }
+        document.getElementById('loseReason').textContent = reason;
+        document.getElementById('loseScore').textContent = score.toLocaleString();
+        document.getElementById('loseBest').textContent = saveData.highScore.toLocaleString();
+        setTimeout(() => loseModal.classList.remove('hidden'), 320);
+    }
+
+    // =========================================================================
+    // 10. UPDATE LOOP
+    // =========================================================================
+    function update(dt) {
+        time += dt;
+
+        // Floating bokeh lights
+        for (const b of bokeh) {
+            b.x += b.vx;
+            b.y += b.vy;
+            if (b.y < -b.r) { b.y = H + b.r; b.x = Math.random() * W; }
+            if (b.x < -b.r) b.x = W + b.r;
+            if (b.x > W + b.r) b.x = -b.r;
+        }
+
+        // Camera shake decay
+        shakePower *= 0.84;
+        if (shakePower < 0.2) shakePower = 0;
+
+        // Bubble jiggle spring recovery
+        for (let r = 0; r < MAX_ROWS; r++) {
+            for (let c = 0; c < COLS; c++) {
+                const cell = grid[r][c];
+                if (!cell) continue;
+                cell.jx *= 0.72;
+                cell.jy *= 0.72;
+                cell.scale += (1 - cell.scale) * 0.22;
+            }
+        }
+
+        // Swap arc animation
+        if (swapAnim) {
+            swapAnim.t += dt * 5.2;
+            if (swapAnim.t >= 1) {
+                currentBubble = swapAnim.bB;
+                nextBubble = swapAnim.bA;
+                swapAnim = null;
+            }
+        }
+
+        // Projectile flight
+        if (projectile) {
+            projectile.x += projectile.vx;
+            projectile.y += projectile.vy;
+
+            const minX = wallLeft + radius;
+            const maxX = wallRight - radius;
+            if (projectile.x < minX) {
+                projectile.x = minX;
+                projectile.vx = Math.abs(projectile.vx);
+                sfx.bounce();
+                addShockwave(projectile.x, projectile.y, '#38bdf8', radius * 1.4);
+            } else if (projectile.x > maxX) {
+                projectile.x = maxX;
+                projectile.vx = -Math.abs(projectile.vx);
+                sfx.bounce();
+                addShockwave(projectile.x, projectile.y, '#38bdf8', radius * 1.4);
+            }
+
+            let hit = projectile.y - radius <= topMargin;
+            if (!hit) {
+                for (let r = 0; r < MAX_ROWS; r++) {
+                    const maxC = (r % 2 === 1) ? COLS - 1 : COLS;
+                    for (let c = 0; c < maxC; c++) {
+                        if (!grid[r][c]) continue;
+                        const p = cellCenter(r, c);
+                        if (Math.hypot(projectile.x - p.x, projectile.y - p.y) <= radius * 1.88) {
+                            hit = true;
+                            break;
+                        }
+                    }
+                    if (hit) break;
+                }
+            }
+
+            if (hit) {
+                const spot = snapCellFor(projectile.x, projectile.y);
+                const shot = projectile;
+                projectile = null;
+                if (spot) {
+                    grid[spot.r][spot.c] = {
+                        color: shot.color,
+                        special: shot.special,
+                        jx: 0, jy: 0, scale: 1.18
+                    };
+                    resolveLanding(spot.r, spot.c);
+                }
+            }
+        }
+
+        // Victory fireworks
+        if (gameState === 'WIN') {
+            fireworksTimer -= dt;
+            if (fireworksTimer <= 0) {
+                fireworksTimer = 0.45;
+                const fx = wallLeft + Math.random() * (wallRight - wallLeft);
+                const fy = H * 0.16 + Math.random() * H * 0.35;
+                const rk = COLOR_KEYS[Math.floor(Math.random() * COLOR_KEYS.length)];
+                addBurst(fx, fy, rk, 18);
+                addShockwave(fx, fy, PALETTE[rk].light, radius * 3);
+            }
+        }
+
+        // Falling bubbles with bounce
+        for (let i = falling.length - 1; i >= 0; i--) {
+            const f = falling[i];
+            f.x += f.vx;
+            f.y += f.vy;
+            f.vy += 0.48;
+            if (!f.bounced && f.y > H - radius * 0.9) {
+                f.y = H - radius * 0.9;
+                f.vy *= -0.52;
+                f.bounced = true;
+                addBurst(f.x, f.y, f.color, 6);
+            } else if (f.y > H + 60) {
+                falling.splice(i, 1);
+            }
+        }
+
+        // Particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += p.gravity;
+            p.life -= p.decay;
+            if (p.life <= 0) particles.splice(i, 1);
+        }
+
+        // Shockwaves
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+            const sw = shockwaves[i];
+            sw.r += (sw.maxR - sw.r) * 0.22;
+            sw.life -= 0.055;
+            if (sw.life <= 0) shockwaves.splice(i, 1);
+        }
+
+        // Score popups
+        for (let i = popups.length - 1; i >= 0; i--) {
+            const pop = popups[i];
+            pop.y += pop.vy;
+            pop.life -= 0.018;
+            if (pop.life <= 0) popups.splice(i, 1);
+        }
+    }
+
+    // =========================================================================
+    // 11. RENDERING
+    // =========================================================================
+    function drawBubbleEntity(x, y, r, colorKey, special = null, scale = 1) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(scale, scale);
+
+        if (special === 'rainbow') {
+            // Animated prismatic orb
+            const grad = ctx.createRadialGradient(-r * 0.28, -r * 0.3, r * 0.08, 0, 0, r * 0.96);
+            const hue = (time * 120) % 360;
+            grad.addColorStop(0, '#ffffff');
+            grad.addColorStop(0.28, `hsl(${hue}, 100%, 66%)`);
+            grad.addColorStop(0.62, `hsl(${(hue + 110) % 360}, 95%, 55%)`);
+            grad.addColorStop(1, `hsl(${(hue + 220) % 360}, 95%, 40%)`);
+            ctx.shadowColor = `hsl(${hue}, 100%, 65%)`;
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = 'rgba(255,255,255,0.65)';
+            ctx.beginPath();
+            ctx.ellipse(-r * 0.26, -r * 0.34, r * 0.34, r * 0.18, -0.6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${Math.round(r * 0.95)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('✦', 0, 1);
+        } else if (special === 'bomb') {
+            // Pulsing fire bomb orb
+            const pulse = 1 + Math.sin(time * 9) * 0.07;
+            ctx.shadowColor = '#f97316';
+            ctx.shadowBlur = 14 * pulse;
+            const bg = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r * 0.96);
+            bg.addColorStop(0, '#64748b');
+            bg.addColorStop(0.55, '#1e293b');
+            bg.addColorStop(1, '#090d1a');
+            ctx.fillStyle = bg;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+
+            ctx.strokeStyle = '#fb923c';
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.86, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.font = `${Math.round(r * 0.95)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('💣', 0, 2);
+        } else {
+            const spr = spriteCache[colorKey];
+            if (spr) {
+                const s = spr.width * (r / spriteRadius);
+                ctx.drawImage(spr, -s / 2, -s / 2, s, s);
+            }
+        }
+
+        ctx.restore();
+    }
+
+    function render() {
+        ctx.save();
+        if (shakePower > 0) {
+            ctx.translate((Math.random() - 0.5) * shakePower * 2, (Math.random() - 0.5) * shakePower * 2);
+        }
+
+        ctx.clearRect(0, 0, W, H);
+
+        // 1. Floating ambient bokeh
+        for (const b of bokeh) {
+            ctx.fillStyle = `hsla(${b.hue}, 85%, 68%, ${b.alpha})`;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        // 2. Subtle neon-glass side walls
+        ctx.strokeStyle = 'rgba(129, 140, 248, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(wallLeft, topMargin);
+        ctx.lineTo(wallLeft, H);
+        ctx.moveTo(wallRight, topMargin);
+        ctx.lineTo(wallRight, H);
+        ctx.stroke();
+
+        // 3. Soft glowing danger line
+        const isDangerNear = (() => {
+            for (let r = 0; r < MAX_ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (grid[r][c] && cellCenter(r, c).y + radius * 2.5 >= dangerY) return true;
+                }
+            }
+            return false;
+        })();
+        ctx.save();
+        ctx.strokeStyle = isDangerNear
+            ? `rgba(244, 63, 94, ${0.45 + Math.sin(time * 8) * 0.25})`
+            : 'rgba(244, 63, 94, 0.2)';
+        ctx.lineWidth = isDangerNear ? 2.5 : 1.5;
+        ctx.setLineDash([8, 8]);
+        ctx.beginPath();
+        ctx.moveTo(wallLeft + 4, dangerY);
+        ctx.lineTo(wallRight - 4, dangerY);
+        ctx.stroke();
+        ctx.restore();
+
+        // 4. Dotted laser aiming guide
+        if (gameState === 'PLAYING' && !projectile && !swapAnim && isAiming && !cancelZone) {
+            const { dots, hit } = traceAimRay(aimAngle);
+            const dotColor = currentBubble?.special === 'rainbow'
+                ? `hsl(${(time * 140) % 360}, 100%, 72%)`
+                : (currentBubble?.special === 'bomb' ? '#fb923c' : (PALETTE[currentBubble?.color]?.light || '#38bdf8'));
+
+            for (let i = 0; i < dots.length; i++) {
+                const d = dots[i];
+                ctx.globalAlpha = Math.max(0.2, 0.95 - i * 0.018);
+                ctx.fillStyle = dotColor;
+                ctx.beginPath();
+                ctx.arc(d.x, d.y, 3.6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            if (hit) {
+                ctx.strokeStyle = dotColor;
+                ctx.lineWidth = 2.2;
+                ctx.globalAlpha = 0.72;
+                ctx.beginPath();
+                ctx.arc(hit.x, hit.y, radius * 0.9, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // 5. Grid Bubbles
+        for (let r = 0; r < MAX_ROWS; r++) {
+            const maxC = (r % 2 === 1) ? COLS - 1 : COLS;
+            for (let c = 0; c < maxC; c++) {
+                const cell = grid[r][c];
+                if (!cell) continue;
+                const p = cellCenter(r, c);
+                drawBubbleEntity(p.x + cell.jx, p.y + cell.jy, radius, cell.color, cell.special, cell.scale);
+            }
+        }
+
+        // 6. Projectile
+        if (projectile) {
+            drawBubbleEntity(projectile.x, projectile.y, radius, projectile.color, projectile.special, 1.02);
+        }
+
+        // 7. Falling bubbles
+        for (const f of falling) {
+            drawBubbleEntity(f.x, f.y, radius, f.color, f.special, 0.95);
+        }
+
+        // 8. Shooter Ring & Shot Counter Badge
+        ctx.save();
+        ctx.strokeStyle = cancelZone ? 'rgba(244,63,94,0.85)' : 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 2.5;
+        ctx.fillStyle = 'rgba(15, 23, 52, 0.75)';
+        ctx.beginPath();
+        ctx.arc(shooterPos.x, shooterPos.y, radius * 1.48, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Next Bubble Ring
+        ctx.fillStyle = 'rgba(15, 23, 52, 0.7)';
+        ctx.beginPath();
+        ctx.arc(nextPos.x, nextPos.y, radius * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        ctx.restore();
+
+        // Active / Swapping bubbles
+        if (swapAnim) {
+            const p = swapAnim.t;
+            const e = p * p * (3 - 2 * p);
+            const ax = shooterPos.x + (nextPos.x - shooterPos.x) * e;
+            const ay = shooterPos.y + (nextPos.y - shooterPos.y) * e - Math.sin(e * Math.PI) * 26;
+            const bx = nextPos.x + (shooterPos.x - nextPos.x) * e;
+            const by = nextPos.y + (shooterPos.y - nextPos.y) * e + Math.sin(e * Math.PI) * 18;
+            drawBubbleEntity(ax, ay, radius * (1 - 0.3 * e), swapAnim.bA.color, swapAnim.bA.special);
+            drawBubbleEntity(bx, by, radius * (0.7 + 0.3 * e), swapAnim.bB.color, swapAnim.bB.special);
+        } else {
+            if (currentBubble && !projectile) {
+                drawBubbleEntity(shooterPos.x, shooterPos.y, radius * 1.04, currentBubble.color, currentBubble.special);
+            }
+            if (nextBubble) {
+                drawBubbleEntity(nextPos.x, nextPos.y, radius * 0.68, nextBubble.color, nextBubble.special);
+            }
+        }
+
+        // Shot counter pill below shooter
+        ctx.fillStyle = 'rgba(15, 23, 52, 0.88)';
+        ctx.beginPath();
+        ctx.roundRect(shooterPos.x - 22, shooterPos.y + radius * 1.18, 44, 22, 11);
+        ctx.fill();
+        ctx.strokeStyle = shotsLeft <= 5 ? 'rgba(244,63,94,0.7)' : 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = shotsLeft <= 5 ? '#fb7185' : '#ffffff';
+        ctx.font = 'bold 12px Fredoka, Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(shotsLeft, shooterPos.x, shooterPos.y + radius * 1.18 + 11.5);
+
+        // 9. Shockwaves
+        for (const sw of shockwaves) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, sw.life);
+            ctx.strokeStyle = sw.color;
+            ctx.lineWidth = 3 * sw.life;
+            ctx.beginPath();
+            ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // 10. Particles
+        for (const p of particles) {
+            ctx.globalAlpha = Math.max(0, p.life);
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // 11. Floating score popups
+        for (const pop of popups) {
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, pop.life);
+            ctx.font = `bold ${pop.size}px Fredoka, Inter, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 3.5;
+            ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+            ctx.strokeText(pop.text, pop.x, pop.y);
+            ctx.fillStyle = pop.color;
+            ctx.fillText(pop.text, pop.x, pop.y);
+            ctx.restore();
+        }
+
+        ctx.restore();
+    }
+
+    let lastTs = 0;
+    function loop(ts) {
+        if (!lastTs) lastTs = ts;
+        const dt = Math.min(0.05, (ts - lastTs) / 1000);
+        lastTs = ts;
+        update(dt);
+        render();
+        requestAnimationFrame(loop);
+    }
+
+    // =========================================================================
+    // 12. INPUT HANDLERS (MOUSE, TOUCH & KEYBOARD)
+    // =========================================================================
+    function updateAim(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const px = clientX - rect.left;
+        const py = clientY - rect.top;
+
+        // Drag-down below shooter cancels the shot
+        cancelZone = py > shooterPos.y + radius * 0.45;
+        let angle = Math.atan2(py - shooterPos.y, px - shooterPos.x);
+        const minA = -Math.PI + 0.14;
+        const maxA = -0.14;
+        if (angle > 0) angle = px < shooterPos.x ? minA : maxA;
+        aimAngle = Math.max(minA, Math.min(maxA, angle));
+    }
+
+    function isTapOnSwapZone(px, py) {
+        return Math.hypot(px - shooterPos.x, py - shooterPos.y) < radius * 1.55 ||
+               Math.hypot(px - nextPos.x, py - nextPos.y) < radius * 1.35;
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+        if (gameState !== 'PLAYING') return;
+        ensureAudio();
+        const rect = canvas.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        if (isTapOnSwapZone(px, py)) {
+            triggerSwap();
+            isAiming = false;
+            return;
+        }
+        isAiming = true;
+        updateAim(e.clientX, e.clientY);
+    });
+
+    canvas.addEventListener('pointermove', (e) => {
+        if (!isAiming || gameState !== 'PLAYING') return;
+        updateAim(e.clientX, e.clientY);
+    });
+
+    window.addEventListener('pointerup', () => {
+        if (!isAiming) return;
+        isAiming = false;
+        if (gameState === 'PLAYING' && !cancelZone) fireBubble();
+        cancelZone = false;
+    });
+
+    window.addEventListener('keydown', (e) => {
+        if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+            if (gameState === 'PLAYING') {
+                e.preventDefault();
+                ensureAudio();
+                triggerSwap();
+            }
+        }
+    });
+
+    // Buttons
+    muteBtn.addEventListener('click', () => {
+        muted = !muted;
+        muteBtn.textContent = muted ? '🔇' : '🔊';
+        if (!muted) ensureAudio();
+    });
+    restartBtn.addEventListener('click', () => { ensureAudio(); loadLevel(levelIdx); });
+    document.getElementById('playBtn').addEventListener('click', () => { ensureAudio(); loadLevel(0); });
+    document.getElementById('winReplayBtn').addEventListener('click', () => { ensureAudio(); loadLevel(levelIdx); });
+    document.getElementById('nextLevelBtn').addEventListener('click', () => { ensureAudio(); loadLevel(levelIdx + 1); });
+    document.getElementById('retryBtn').addEventListener('click', () => { ensureAudio(); loadLevel(levelIdx); });
+
+    // Init
+    window.addEventListener('resize', resize);
+    resize();
+    refreshStartMeta();
+    loadLevel(0);
+    // Keep start modal visible on initial load
+    gameState = 'START';
+    startModal.classList.remove('hidden');
+    requestAnimationFrame(loop);
+})();
+</script>
+<script src="pro.js"></script>
+</body>
+</html>
